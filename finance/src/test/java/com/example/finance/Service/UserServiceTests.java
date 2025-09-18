@@ -1,61 +1,82 @@
 package com.example.finance.Service;
-import java.util.Optional;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import static org.mockito.ArgumentMatchers.any;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import com.example.finance.DTO.LoginRequestDTO;
 import com.example.finance.DTO.UserDTO;
 import com.example.finance.Entity.User;
 import com.example.finance.Repository.UserRepository;
 
-@ExtendWith(MockitoExtension.class)
+@SpringBootTest
 public class UserServiceTests {
     
-
-    @Mock
+    @Autowired
     private UserRepository userRepository;
 
-    @Mock
-    private PasswordEncoder passwordEncoder;
 
-    @InjectMocks
+    @Autowired
     private UserService userService;
 
-    
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
 
     @Test
-    void testCreateUserSuccess() {
-        String username = "Shravan";
-        String email = "shravan@example.com";
-        String password = "pass123";
+    void testCreateUserSuccess() throws Exception {
+        UserDTO dto = userService.createUser("Shravan","pass123", "shravanreddytx@gmail.com");
+    
+        User user = userRepository.findByEmail(dto.getEmail()).orElseThrow(() -> new Exception("Error saving user"));
 
-        // mock repository to return empty when checking for existing email
-        when(userRepository.findByEmail(email)).thenReturn(Optional.empty());
+        assertNotNull(user);
+        assertEquals(dto.getId(), user.getId());
+        System.out.println(user.toString());
+    }
 
-        // mock password encoder
-        when(passwordEncoder.encode(password)).thenReturn("encodedPass");
+    @Test
+    void testCreateUser_ExistingEmail(){
+        User user = new User();
+        user.setEmail("shravan@gmail.com");
+        user.setUsername("Shravan");
+        user.setPassword("pass123");
+        userRepository.save(user);
 
-        // call the method
-        UserDTO userDTO = userService.createUser(username, password, email);
+        RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+            userService.createUser("Yashvi", "pass123", "shravan@gmail.com");
+        });
 
-        // verify save was called
-        verify(userRepository, times(1)).save(any(User.class));
-
-        // assertions
-        assertEquals(username, userDTO.getUsername());
-        assertEquals(email, userDTO.getEmail());
+        assertEquals("Email already exists", exception.getMessage());
+        System.out.println(exception.getMessage());
+    }
 
 
-        System.out.println("Users password: " + userDTO.getPassword());
+
+    @Test
+    void testUserLogin() throws Exception{
+        User user = new User();
+        user.setEmail("shravan@gmail.com");
+        user.setUsername("Shravan");
+        user.setPassword(passwordEncoder.encode("pass123"));
+        userRepository.save(user);
+
+        LoginRequestDTO dto = new LoginRequestDTO();
+        dto.setUsername("Shravan");
+        dto.setPassword("pass123");
+
+        User user1 = userRepository.findByUsername(dto.getUsername()).orElseThrow(() -> new Exception("Username not found"));
+
+        assertNotNull(user1);
+        assertEquals(user1.getUsername(), dto.getUsername());
+        assertTrue(passwordEncoder.matches(dto.getPassword(), user1.getPassword()));
+
+        System.out.println(user1.toString());
+        System.out.println(user1.getPassword());
+        System.out.println(dto.getPassword());
     }
 
 
